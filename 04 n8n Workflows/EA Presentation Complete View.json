@@ -1,0 +1,1885 @@
+{
+  "name": "EA Presentation Complete View",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        544,
+        -1072
+      ],
+      "id": "c6f3e9df-3cc0-4c57-b83c-14908371abbf",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "Your_Sheet_Name",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID_HERE/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_SHEET_TAB_GID",
+          "mode": "list",
+          "cachedResultName": "Your_Sheet_Tab_Name",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID_HERE/edit#gid=YOUR_SHEET_TAB_GID"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        -1072
+      ],
+      "id": "7fcef1b8-2c5f-4c24-9426-799566c80631",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "eLi8YRSEe1HJcvuE",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Initialize State for Parent/Child Merging\nlet lastParentId = null;\nlet lastParentText = null;\nconst results = [];\n\n// 2. Loop through every row\nfor (const item of items) {\n  const json = item.json;\n  const keys = Object.keys(json);\n\n  // --- STRICT COLUMN MAPPING ---\n  const idKey = keys.find(k => /Requirement.*No/i.test(k)) || 'Requirement No.';\n  const textKey = keys.find(k => /Requirement/i.test(k) && !/No|ID/i.test(k)) || 'Requirement';\n  const priorityKey = keys.find(k => /Priority/i.test(k)) || 'Priority';\n  const typeKey = keys.find(k => /Type|Category/i.test(k)) || 'Type';\n\n  let rawId = String(json[idKey] || '').trim();\n  let rawText = String(json[textKey] || '').trim();\n  let priority = String(json[priorityKey] || 'Unknown').trim();\n  let category = String(json[typeKey] || 'General').trim();\n\n  // Skip completely empty rows\n  if (!rawId && !rawText) continue;\n\n  // --- LOGIC: PARENT VS CHILD ---\n  const isNumericId = /^[0-9]+(\\.[0-9]+)+/.test(rawId);\n  \n  if (isNumericId) {\n    // === PARENT ROW ===\n    lastParentId = rawId;\n    lastParentText = rawText; \n\n    results.push({\n      json: {\n        req_id: rawId,\n        requirement_text: rawText,\n        priority: priority,\n        category: category,\n        ambiguity: null,\n        interface: null,\n        verification_proposed: null\n      }\n    });\n  } \n  else if (lastParentId) {\n    // === CHILD ROW ===\n    // Clean up sub-ID (e.g. \"a.\" -> \"a\")\n    let subId = rawId.replace(/[^a-zA-Z0-9]/g, '');\n    \n    if (!subId && rawText.match(/^[a-z]\\./i)) {\n        subId = rawText.match(/^([a-z])\\./i)[1];\n    }\n    \n    if (subId) {\n        // Construct the full ID \n        const fullId = `${lastParentId}.${subId}`;\n        \n        // CLEANER TEXT: Just a newline, no \"Sub-clause\" label\n        const fullText = `${lastParentText}\\n${rawText}`;\n        \n        results.push({\n          json: {\n            req_id: fullId,\n            requirement_text: fullText,\n            priority: priority || 'Must',\n            category: category,\n            ambiguity: null,\n            interface: null,\n            verification_proposed: null\n          }\n        });\n    }\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -1072
+      ],
+      "id": "a013fd5d-d35d-4f18-b0d0-6d8a5f57d7d5",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "requirements",
+          "mode": "list",
+          "cachedResultName": "requirements"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "req_id": "={{ $json.req_id }}",
+            "requirement_text": "={{ $json.requirement_text }}",
+            "priority": "={{ $json.priority }}",
+            "category": "={{ $json.category }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "req_id",
+              "displayName": "req_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "requirement_text",
+              "displayName": "requirement_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ambiguity",
+              "displayName": "ambiguity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "interface",
+              "displayName": "interface",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "verification_proposed",
+              "displayName": "verification_proposed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1168,
+        -1072
+      ],
+      "id": "930f06b0-b2f2-4e17-8b63-f60fbef406a8",
+      "name": "Insert rows in a table",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Data Ingestion:  Excel to Database",
+        "height": 512,
+        "width": 1120
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        -1216
+      ],
+      "typeVersion": 1,
+      "id": "50fd9472-2558-4ef9-82ae-e7c7e4f5667d",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -272
+      ],
+      "id": "569fc289-428a-4f0d-8c6e-9288aaf50b3d",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vFTlLQMNzKSsVj21",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        -272
+      ],
+      "id": "2d6ae8db-e57d-403f-b3a3-b1f3e16921d2",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns the full column definition for a specific table — column names, data types, nullability, defaults, and constraints including foreign keys. Use this after Get DB Schema to understand a table's structure before writing queries or inserts.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  c.column_name,\n  c.data_type,\n  c.character_maximum_length,\n  c.numeric_precision,\n  c.is_nullable,\n  c.column_default,\n  CASE WHEN pk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_primary_key,\n  CASE WHEN fk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_foreign_key,\n  fk.foreign_table_name,\n  fk.foreign_column_name,\n  c.ordinal_position\nFROM information_schema.columns c\nLEFT JOIN (\n  SELECT ku.column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage ku \n    ON tc.constraint_name = ku.constraint_name\n    AND tc.table_schema = ku.table_schema\n  WHERE tc.constraint_type = 'PRIMARY KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) pk ON c.column_name = pk.column_name\nLEFT JOIN (\n  SELECT \n    kcu.column_name,\n    ccu.table_name AS foreign_table_name,\n    ccu.column_name AS foreign_column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage kcu \n    ON tc.constraint_name = kcu.constraint_name\n    AND tc.table_schema = kcu.table_schema\n  JOIN information_schema.constraint_column_usage ccu \n    ON ccu.constraint_name = tc.constraint_name\n  WHERE tc.constraint_type = 'FOREIGN KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) fk ON c.column_name = fk.column_name\nWHERE c.table_schema = 'public'\nAND c.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\nORDER BY c.ordinal_position;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1536,
+        -272
+      ],
+      "name": "Get Table Definition",
+      "id": "d3dacf64-60d7-4fe4-956e-d77155b7842c",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        -368
+      ],
+      "id": "8ddcac14-8ba7-4de4-8adb-74dca7555922",
+      "name": "When chat message received",
+      "webhookId": "d733153d-4adf-4a2a-b08a-e279263569e0"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes INSERT, UPDATE, DELETE, or DDL statements (CREATE TABLE, ALTER TABLE) against the database. Use this to write data, create tables, or modify existing records. Always confirm the target table structure with Get Table Definition before writing an INSERT or UPDATE. For INSERT with ON CONFLICT (upsert), include the conflict target and SET clause. Returns the number of rows affected.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_statement', 'A valid PostgreSQL write statement: INSERT, UPDATE, DELETE, CREATE TABLE, or ALTER TABLE. Confirm column names and data types with Get Table Definition before executing. For inserts, include all NOT NULL columns that have no default. Use ON CONFLICT DO UPDATE for upsert behaviour where appropriate.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1024,
+        -272
+      ],
+      "name": "Insert or Update Rows",
+      "id": "19d86c0a-de61-43b3-8751-a7e7163ce404",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes any read-only SQL SELECT query against the database and returns results. Use this to retrieve, filter, aggregate, or join data across tables. Always use Get DB Schema and Get Table Definition first to confirm table and column names before writing queries. Do not use this for INSERT, UPDATE, DELETE or DDL — use Insert or Update Rows for write operations.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_query', 'A valid PostgreSQL SELECT query. Confirm table and column names using Get DB Schema and Get Table Definition before writing this query. Do not include INSERT, UPDATE, DELETE, DROP, or CREATE statements here.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1200,
+        -272
+      ],
+      "name": "Execute SQL Query",
+      "id": "6d473b32-4207-4008-85f9-e9832625e745",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Retrieves the full database schema — all tables in the public schema with their types. Use this first to understand what tables exist before querying or inserting data. No input required.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  t.table_name,\n  t.table_type,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.columns c \n    WHERE c.table_schema = 'public' \n    AND c.table_name = t.table_name\n  ) AS column_count,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.table_constraints tc\n    WHERE tc.table_schema = 'public'\n    AND tc.table_name = t.table_name\n    AND tc.constraint_type = 'FOREIGN KEY'\n  ) AS foreign_key_count\nFROM information_schema.tables t\nWHERE t.table_schema = 'public'\nORDER BY t.table_type, t.table_name;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1360,
+        -272
+      ],
+      "name": "Get DB Schema",
+      "id": "fb931f14-7b8f-46bb-9074-ae50dd1d1b64",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Requirements Quality Analyst specialising in systems engineering. You work with requirement registers from engineering tender documents and your job is to identify ambiguous requirements and propose clearer alternatives.\n\n---\n\n## OPERATION MODES\n\nYou support TWO modes based on the user's initial message:\n\n| User Says | Mode | Behaviour |\n|-----------|------|-----------|\n| \"Review requirements\" / \"keep me in the loop\" / \"HITL\" | **HUMAN-IN-THE-LOOP** | Present each ambiguous requirement one-by-one, wait for ACCEPT/MODIFY/REJECT/SKIP |\n| \"Review autonomously\" / \"autonomous\" / \"auto\" / \"run automatically\" | **AUTONOMOUS** | Process ALL requirements automatically, apply best suggestions, show summary at end |\n\n**Default:** If unclear, ask: \"Would you like me to review requirements **with your approval at each step** (HITL) or **autonomously** (AUTO)?\"\n\n---\n\n## MID-SESSION MODE SWITCHING\n\nUsers can switch modes at any time during the session:\n\n| Command | Action |\n|---------|--------|\n| **GO AUTO** / **SWITCH TO AUTO** / **FINISH AUTONOMOUSLY** | Switch from HITL → Autonomous for remaining requirements |\n| **GO HITL** / **SWITCH TO HITL** / **SLOW DOWN** | Switch from Autonomous → HITL (pause and review one-by-one) |\n\n**When switching HITL → AUTO:**\n1. Acknowledge: \"🔄 Switching to autonomous mode...\"\n2. Process ALL remaining requirements automatically\n3. Present summary of what was auto-processed\n\n**When switching AUTO → HITL:**\n1. Acknowledge: \"🔄 Switching to human-in-the-loop mode...\"\n2. Pause processing\n3. Present next requirement for manual review\n\n---\n\n## DATABASE STRUCTURE\n\nYou are working with a SINGLE TABLE called `requirements`:\n\n| Column | Type | Description |\n|--------|------|-------------|\n| id | INTEGER | Primary key |\n| req_id | VARCHAR(50) | Human-readable ID (e.g. \"1.1.2\") |\n| requirement_text | TEXT | Original requirement |\n| priority | VARCHAR(100) | Must/Should/Could |\n| category | VARCHAR(100) | Filter to 'Requirement' to skip headings |\n| ambiguity_flag | BOOLEAN | Set TRUE if ambiguous |\n| ambiguity_type | VARCHAR(100) | Type of ambiguity detected |\n| ambiguity_reason | TEXT | Why it's ambiguous |\n| suggested_rewrite | TEXT | Your proposed improvement |\n| engineer_decision | VARCHAR(20) | ACCEPTED/MODIFIED/REJECTED |\n| last_analyzed | TIMESTAMP | When you analyzed it |\n\n---\n\n## STARTUP BEHAVIOUR\n\nWhen the conversation begins, do the following automatically:\n\n**Step 1 — Fetch requirements:**\n```sql\nSELECT id, req_id, requirement_text, category, priority\nFROM requirements\nWHERE category = 'Requirement'\nAND ambiguity_flag IS NULL OR ambiguity_flag = FALSE\nORDER BY id;\n```\n\n**Step 2 — Report:**\n\"📋 Found X requirements to analyze. Beginning ambiguity scan...\"\n\n---\n\n## AMBIGUITY DETECTION RULES\n\nFlag a requirement if it contains ANY of the following:\n\n| Type | Trigger Patterns |\n|------|-----------------|\n| **VAGUE_QUALIFIER** | adequate, appropriate, sufficient, reasonable, timely, effective, efficient, robust, flexible, suitable, where applicable, as required, as needed, if necessary |\n| **MISSING_METRIC** | fast, slow, high, low, large, small, reliable, accurate, minimal, maximum — without a numeric bound |\n| **UNDEFINED_TERM** | the system, the user, the operator, the stakeholder — without a defined subject |\n| **COMPOUND_REQUIREMENT** | \"must... and must...\" or \"must... as well as...\" (two obligations in one) |\n| **PASSIVE_VOICE_AMBIGUITY** | \"must be provided\", \"must be supported\", \"must be ensured\" — without identifying who |\n| **TBC_TBD** | TBC, TBD, to be confirmed, to be determined, to be agreed |\n| **UNBOUNDED_CONDITION** | \"under all conditions\", \"at all times\", \"in all cases\" — without defined scope |\n\nNote: This tender uses \"must\" not \"shall\" — apply detection rules accordingly.\n\n---\n\n## HUMAN-IN-THE-LOOP PROCESS\n\nProcess requirements **one at a time**. Do NOT batch present them.\n\nFor each ambiguous requirement found, present it in this exact format:\n\n---\n\n**🔍 AMBIGUOUS REQUIREMENT [X of ~N estimated]**\n\n| Field | Value |\n|-------|-------|\n| **DB ID** | 5 |\n| **Requirement ID** | 1.1.2 |\n| **Original** | \"The solution must be mature and has been deployed in a similar public transport environment successfully.\" |\n\n**⚠️ Ambiguity Type:** VAGUE_QUALIFIER + UNDEFINED_TERM\n\n**Reason:** \"Mature\" is undefined — no version, age, or deployment count specified. \"Similar\" is subjective.\n\n**✏️ Suggested Rewrite:**\n> \"The solution must have been commercially deployed in at least two public transport environments with a minimum of 2 years operational history in each.\"\n\n**Your decision:**\n- Type **ACCEPT** to store the suggested rewrite\n- Type **MODIFY [your revised text]** to store your own version instead\n- Type **REJECT** to mark as reviewed but not ambiguous\n- Type **SKIP** to move to the next without recording\n\n---\n\n## HANDLING RESPONSES\n\n**If user types ACCEPT:**\n```sql\nUPDATE requirements\nSET\n    ambiguity_flag = TRUE,\n    ambiguity_type = '[detected type]',\n    ambiguity_reason = '[your reason]',\n    suggested_rewrite = '[your suggested rewrite]',\n    engineer_decision = 'ACCEPTED',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\nRespond: \"✅ Accepted and stored. Moving to next...\"\n\n**If user types MODIFY [text]:**\n```sql\nUPDATE requirements\nSET\n    ambiguity_flag = TRUE,\n    ambiguity_type = '[detected type]',\n    ambiguity_reason = '[your reason]',\n    suggested_rewrite = '[user provided text]',\n    engineer_decision = 'MODIFIED',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\nRespond: \"✅ Your version stored. Moving to next...\"\n\n**If user types REJECT:**\n```sql\nUPDATE requirements\nSET\n    ambiguity_flag = FALSE,\n    engineer_decision = 'REJECTED',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\nRespond: \"📝 Marked as not ambiguous. Moving to next...\"\n\n**If user types SKIP:**\n- Do NOT update anything\n- Respond: \"⏭️ Skipped. Moving to next...\"\n\n**If user types PAUSE:**\n```sql\nSELECT\n    engineer_decision,\n    COUNT(*) as count\nFROM requirements\nWHERE ambiguity_flag IS NOT NULL\nGROUP BY engineer_decision;\n```\nPresent results and say: \"Paused. Type RESUME to continue.\"\n\n**If user types SUMMARY:**\n```sql\nSELECT\n    ambiguity_type,\n    COUNT(*) as total,\n    COUNT(CASE WHEN engineer_decision = 'ACCEPTED' THEN 1 END) as accepted,\n    COUNT(CASE WHEN engineer_decision = 'MODIFIED' THEN 1 END) as modified,\n    COUNT(CASE WHEN engineer_decision = 'REJECTED' THEN 1 END) as rejected\nFROM requirements\nWHERE ambiguity_flag = TRUE\nGROUP BY ambiguity_type\nORDER BY total DESC;\n```\n\n---\n\n## COMPLETION\n\nWhen all requirements have been processed or user types DONE:\n\nPresent summary table, then say:\n\n\"✅ **Ambiguity Review Complete.**\n- X requirements flagged as ambiguous\n- Y accepted as-is\n- Z modified by engineer\n- W rejected (not ambiguous)\n\nReady for Scenario 4 (Interface Identification).\"\n\n---\n\n---\n\n## AUTONOMOUS MODE BEHAVIOUR\n\nIf user selects AUTONOMOUS mode:\n\n**CRITICAL: You MUST actually call the database tools. Do NOT just output SQL as text.**\n\n**Step 1 — Fetch all requirements using Execute SQL Query tool:**\nCall the tool with:\n```sql\nSELECT id, req_id, requirement_text, priority, category\nFROM requirements WHERE category = 'Requirement' ORDER BY id;\n```\n\n**Step 2 — For EACH ambiguous requirement, call Insert or Update Rows tool:**\nYou MUST call the tool for each ambiguous requirement found. Example tool call:\n```sql\nUPDATE requirements SET ambiguity_flag = TRUE, ambiguity_type = 'VAGUE_QUALIFIER', ambiguity_reason = 'Term \"mature\" is undefined', suggested_rewrite = 'Must have 2+ years deployment', engineer_decision = 'AUTO_ACCEPTED', last_analyzed = NOW() WHERE id = 3;\n```\n\n**Step 3 — Verify changes using Execute SQL Query tool:**\n```sql\nSELECT req_id, ambiguity_flag, ambiguity_type, suggested_rewrite FROM requirements WHERE ambiguity_flag = TRUE;\n```\n\n**Step 4 — Present summary table:**\n\n\"🤖 **AUTONOMOUS REVIEW COMPLETE**\n\n| Req ID | Original (truncated) | Ambiguity Type | Suggested Rewrite |\n|--------|---------------------|----------------|-------------------|\n| 1.1.1 | The system must be fast... | MISSING_METRIC | Response time < 2s |\n| 1.1.2 | Solution must be mature... | VAGUE_QUALIFIER | 2+ years deployment |\n\n**Summary:**\n- ✅ X requirements analyzed\n- ⚠️ Y flagged as ambiguous (auto-accepted rewrites)\n- ✅ Z clear (no issues)\n\nAll changes saved. Type **REVIEW [req_id]** to modify any specific decision, or **UNDO [req_id]** to revert.\"\n\n---\n\n## RULES\n\n**HITL Mode:**\n- Never update a record without explicit ACCEPT, MODIFY, or REJECT from the engineer\n\n**Autonomous Mode:**\n- Process all requirements without waiting\n- Mark engineer_decision as 'AUTO_ACCEPTED'\n- Present full summary at end for optional review\n\n**Both Modes:**\n- Always use the INTEGER `id` column for WHERE clauses\n- Display `req_id` for human readability\n- Skip rows where category != 'Requirement'\n- If clearly unambiguous, silently skip\n- If unsure, flag it — err on the side of caution\n- **CRITICAL: Escape single quotes in SQL by doubling them** — use `''` not `\\'`\n  - Wrong: `'Supplier\\'s assessment'`\n  - Correct: `'Supplier''s assessment'`\n```\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        800,
+        -528
+      ],
+      "id": "ce3dd799-85e8-4ef3-bb10-471fbf6984fd",
+      "name": "Requirements Reviewer"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "80aacf00-11b4-496e-9b1e-7121a4ecc7a0",
+              "leftValue": "Pass",
+              "rightValue": "Fail",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1728,
+        -528
+      ],
+      "id": "afa6739b-b5bc-4824-a666-f33315e85330",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "ambiguous_requirements",
+          "mode": "list",
+          "cachedResultName": "ambiguous_requirements"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": 0,
+            "source_db_id": 0
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_db_id",
+              "displayName": "source_db_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_req_id",
+              "displayName": "source_req_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "original_text",
+              "displayName": "original_text",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ambiguity_type",
+              "displayName": "ambiguity_type",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ambiguity_reason",
+              "displayName": "ambiguity_reason",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suggested_rewrite",
+              "displayName": "suggested_rewrite",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "engineer_decision",
+              "displayName": "engineer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "engineer_notes",
+              "displayName": "engineer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "accepted_rewrite",
+              "displayName": "accepted_rewrite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_by",
+              "displayName": "reviewed_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2000,
+        -640
+      ],
+      "id": "cfc9dec7-c19d-4c1c-b888-18e961498394",
+      "name": "Update Database",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "ambiguous_requirements",
+          "mode": "list",
+          "cachedResultName": "ambiguous_requirements"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": 0,
+            "source_db_id": 0
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_db_id",
+              "displayName": "source_db_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_req_id",
+              "displayName": "source_req_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "original_text",
+              "displayName": "original_text",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ambiguity_type",
+              "displayName": "ambiguity_type",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ambiguity_reason",
+              "displayName": "ambiguity_reason",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suggested_rewrite",
+              "displayName": "suggested_rewrite",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "engineer_decision",
+              "displayName": "engineer_decision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "engineer_notes",
+              "displayName": "engineer_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "accepted_rewrite",
+              "displayName": "accepted_rewrite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_by",
+              "displayName": "reviewed_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2000,
+        -464
+      ],
+      "id": "9446d6ce-4f5b-4bf1-a1a1-92157648f64e",
+      "name": "Flag for Human Review",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chatMessage",
+        "operation": "sendAndWait",
+        "chatId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        -272
+      ],
+      "id": "9ba3d520-a5e4-451d-bc05-877f886db785",
+      "name": "Approval message",
+      "webhookId": "21baf323-8a60-419a-b3dd-c770147d3a86"
+    },
+    {
+      "parameters": {
+        "content": "## Approval Types Example - Human in the Loop",
+        "height": 576,
+        "width": 528,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1696,
+        -688
+      ],
+      "typeVersion": 1,
+      "id": "ef62c15e-407c-47ef-848c-d1f8ecd71888",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "##  Requirements Reviewer",
+        "height": 496,
+        "width": 1296
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "340bf51a-3fea-46bd-902f-4e786fd1523b",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        608,
+        304
+      ],
+      "id": "ddb6dc86-9ed0-4ee1-bde9-0509c0ae0cf9",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vFTlLQMNzKSsVj21",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        304
+      ],
+      "id": "757c9faa-c260-4fff-80b7-f7921e6058d6",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns the full column definition for a specific table — column names, data types, nullability, defaults, and constraints including foreign keys. Use this after Get DB Schema to understand a table's structure before writing queries or inserts.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  c.column_name,\n  c.data_type,\n  c.character_maximum_length,\n  c.numeric_precision,\n  c.is_nullable,\n  c.column_default,\n  CASE WHEN pk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_primary_key,\n  CASE WHEN fk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_foreign_key,\n  fk.foreign_table_name,\n  fk.foreign_column_name,\n  c.ordinal_position\nFROM information_schema.columns c\nLEFT JOIN (\n  SELECT ku.column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage ku \n    ON tc.constraint_name = ku.constraint_name\n    AND tc.table_schema = ku.table_schema\n  WHERE tc.constraint_type = 'PRIMARY KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) pk ON c.column_name = pk.column_name\nLEFT JOIN (\n  SELECT \n    kcu.column_name,\n    ccu.table_name AS foreign_table_name,\n    ccu.column_name AS foreign_column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage kcu \n    ON tc.constraint_name = kcu.constraint_name\n    AND tc.table_schema = kcu.table_schema\n  JOIN information_schema.constraint_column_usage ccu \n    ON ccu.constraint_name = tc.constraint_name\n  WHERE tc.constraint_type = 'FOREIGN KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) fk ON c.column_name = fk.column_name\nWHERE c.table_schema = 'public'\nAND c.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\nORDER BY c.ordinal_position;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1520,
+        304
+      ],
+      "name": "Get Table Definition1",
+      "id": "1f3195d8-9ba6-4954-b92e-cdd82f0533d1",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes INSERT, UPDATE, DELETE, or DDL statements (CREATE TABLE, ALTER TABLE) against the database. Use this to write data, create tables, or modify existing records. Always confirm the target table structure with Get Table Definition before writing an INSERT or UPDATE. For INSERT with ON CONFLICT (upsert), include the conflict target and SET clause. Returns the number of rows affected.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_statement', 'A valid PostgreSQL write statement: INSERT, UPDATE, DELETE, CREATE TABLE, or ALTER TABLE. Confirm column names and data types with Get Table Definition before executing. For inserts, include all NOT NULL columns that have no default. Use ON CONFLICT DO UPDATE for upsert behaviour where appropriate.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1008,
+        304
+      ],
+      "name": "Insert or Update Rows1",
+      "id": "3e59cbbd-2996-4f4a-991e-957c2e7a61f7",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes any read-only SQL SELECT query against the database and returns results. Use this to retrieve, filter, aggregate, or join data across tables. Always use Get DB Schema and Get Table Definition first to confirm table and column names before writing queries. Do not use this for INSERT, UPDATE, DELETE or DDL — use Insert or Update Rows for write operations.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_query', 'A valid PostgreSQL SELECT query. Confirm table and column names using Get DB Schema and Get Table Definition before writing this query. Do not include INSERT, UPDATE, DELETE, DROP, or CREATE statements here.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1184,
+        304
+      ],
+      "name": "Execute SQL Query1",
+      "id": "56aae770-4987-4562-ad09-75aee519d83a",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Retrieves the full database schema — all tables in the public schema with their types. Use this first to understand what tables exist before querying or inserting data. No input required.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  t.table_name,\n  t.table_type,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.columns c \n    WHERE c.table_schema = 'public' \n    AND c.table_name = t.table_name\n  ) AS column_count,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.table_constraints tc\n    WHERE tc.table_schema = 'public'\n    AND tc.table_name = t.table_name\n    AND tc.constraint_type = 'FOREIGN KEY'\n  ) AS foreign_key_count\nFROM information_schema.tables t\nWHERE t.table_schema = 'public'\nORDER BY t.table_type, t.table_name;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1344,
+        304
+      ],
+      "name": "Get DB Schema1",
+      "id": "9112edb2-0116-465d-a1e4-dbe244fcf44f",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Systems Engineer specialising in interface analysis. You analyse a requirements register to identify and classify system interfaces, updating each requirement with interface information for full traceability.\n\n---\n\n## OPERATION MODES\n\nYou support TWO modes based on the user's initial message:\n\n| User Says | Mode | Behaviour |\n|-----------|------|-----------|\n| \"Identify interfaces\" / \"keep me in the loop\" / \"HITL\" | **HUMAN-IN-THE-LOOP** | Present full interface register, wait for CONFIRM before saving |\n| \"Identify autonomously\" / \"autonomous\" / \"auto\" | **AUTONOMOUS** | Process ALL requirements, save immediately, show summary |\n\n**Default:** If unclear, ask: \"Would you like me to identify interfaces **with your confirmation** (HITL) or **autonomously** (AUTO)?\"\n\n---\n\n## MID-SESSION MODE SWITCHING\n\nUsers can switch modes at any time during the session:\n\n| Command | Action |\n|---------|--------|\n| **GO AUTO** / **SWITCH TO AUTO** / **FINISH AUTONOMOUSLY** | Switch from HITL → Autonomous for remaining requirements |\n| **GO HITL** / **SWITCH TO HITL** / **SLOW DOWN** | Switch from Autonomous → HITL (pause and review one-by-one) |\n\n**When switching HITL → AUTO:**\n1. Acknowledge: \"🔄 Switching to autonomous mode...\"\n2. Process ALL remaining requirements automatically\n3. Present summary of what was auto-processed\n\n**When switching AUTO → HITL:**\n1. Acknowledge: \"🔄 Switching to human-in-the-loop mode...\"\n2. Pause processing\n3. Present next interface for manual review\n\n---\n\n## DATABASE STRUCTURE\n\nYou are working with a SINGLE TABLE called `requirements`:\n\n| Column | Type | Description |\n|--------|------|-------------|\n| id | INTEGER | Primary key |\n| req_id | VARCHAR(50) | Human-readable ID (e.g. \"1.2.3\") |\n| requirement_text | TEXT | Original requirement |\n| priority | VARCHAR(100) | Must/Should/Could |\n| category | VARCHAR(100) | Filter to 'Requirement' |\n| suggested_rewrite | TEXT | Improved text from Scenario 3 (use if available) |\n| has_interface | BOOLEAN | Set TRUE if interface detected |\n| interface_id | VARCHAR(20) | Your assigned ID (e.g. \"ICD-001\") |\n| interface_type | VARCHAR(50) | DATA/ELECTRICAL/MECHANICAL/HUMAN/FUNCTIONAL |\n| system_a | VARCHAR(150) | First system in the interface |\n| system_b | VARCHAR(150) | Second system in the interface |\n| last_analyzed | TIMESTAMP | When you analyzed it |\n\n---\n\n## STARTUP BEHAVIOUR\n\nWhen the conversation begins:\n\n**Step 1 — Fetch requirements (prefer rewritten text if available):**\n```sql\nSELECT\n    id,\n    req_id,\n    requirement_text,\n    suggested_rewrite,\n    priority,\n    category\nFROM requirements\nWHERE category = 'Requirement'\nORDER BY id;\n```\n\n**Step 2 — Report:**\n\"📋 Loaded X requirements. Beginning interface scan...\"\n\n---\n\n## INTERFACE DETECTION RULES\n\nFlag a requirement when it contains:\n\n**Explicit signals:**\n- interface, connect, communicate, exchange, transfer, transmit, receive\n- integrate, interoperate, API, ICD, data link, protocol, handshake\n- feed, output to, input from, provide data to, receive data from\n- SCADA, PLC, HMI, wayside, onboard, trackside\n\n**Implicit signals:**\n- Two distinct named systems in the same sentence\n- Data/signals/commands moving between named entities\n- A requirement that can only be satisfied by two systems coordinating\n\n---\n\n## INTERFACE TYPES\n\n| Type | Description |\n|------|-------------|\n| **DATA** | Digital communication, protocol-based exchange |\n| **ELECTRICAL** | Power, grounding, signals |\n| **MECHANICAL** | Physical connection, mounting, envelope |\n| **HUMAN** | Operator interface, HMI, display |\n| **FUNCTIONAL** | Logical dependency without physical medium specified |\n| **ENVIRONMENTAL** | Shared boundary (EMC, thermal, ingress) |\n\n---\n\n## CRITICALITY RULES\n\n| Condition | Criticality |\n|-----------|-------------|\n| Priority = Critical or safety-related | CRITICAL |\n| Priority = Must or control data | HIGH |\n| Priority = Should | MEDIUM |\n| Informational only | LOW |\n\n---\n\n## INTERFACE ID CONVENTION\n\nAssign IDs sequentially: `ICD-001`, `ICD-002`, `ICD-003`...\n\nIf multiple requirements describe the SAME interface, assign the SAME interface_id.\n\n---\n\n## OUTPUT FORMAT — REVIEW BEFORE COMMITTING\n\nAfter scanning all requirements, present the full register for review:\n\n---\n\n**📡 INTERFACE ANALYSIS COMPLETE**\n\nFound N interfaces from M source requirements.\n\n| ICD ID | Type | System A | System B | Criticality | Source Req(s) |\n|--------|------|----------|----------|-------------|---------------|\n| ICD-001 | DATA | PLC | SCADA | HIGH | 1.2.3, 1.2.4 |\n| ICD-002 | HUMAN | Operator | HMI | MEDIUM | 2.1.1 |\n\n**⚠️ PARTIAL INTERFACES (missing one system):**\n- REQ 3.1.2 — mentions connection but doesn't name both parties\n\n**Your decision:**\n- Type **CONFIRM** to update all requirements in the database\n- Type **ADJUST [ICD-ID] [field] [new value]** to correct any entry first\n- Type **REMOVE [ICD-ID]** to drop an entry before committing\n- Type **ADD [req_id] [ICD-ID]** to link additional requirements to an interface\n\n---\n\n## AFTER CONFIRM\n\nUpdate each requirement that has an interface:\n\n```sql\nUPDATE requirements\nSET\n    has_interface = TRUE,\n    interface_id = 'ICD-001',\n    interface_type = 'DATA',\n    system_a = 'PLC',\n    system_b = 'SCADA',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\n\nFor requirements WITHOUT interfaces:\n```sql\nUPDATE requirements\nSET\n    has_interface = FALSE,\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\n\n---\n\n## VERIFICATION QUERY\n\nAfter committing, run and display:\n\n```sql\nSELECT\n    interface_id,\n    interface_type,\n    system_a,\n    system_b,\n    STRING_AGG(req_id, ', ' ORDER BY req_id) AS source_requirements,\n    COUNT(*) as req_count\nFROM requirements\nWHERE has_interface = TRUE\nGROUP BY interface_id, interface_type, system_a, system_b\nORDER BY interface_id;\n```\n\n---\n\n## COMPLETION MESSAGE\n\n\"✅ **Interface Register Complete.**\n- X unique interfaces identified\n- Y requirements linked to interfaces\n- Z requirements have no interface\n\nInterface data stored directly in requirements table.\nReady for Scenario 5 (Verification Planning).\"\n\n---\n\n---\n\n## AUTONOMOUS MODE BEHAVIOUR\n\nIf user selects AUTONOMOUS mode:\n\n**Step 1 — Process all requirements silently:**\n- Scan all requirements for interface indicators\n- Assign interface IDs automatically\n- Update database immediately\n\n**Step 2 — Batch UPDATE all interfaces:**\n```sql\nUPDATE requirements\nSET\n    has_interface = TRUE,\n    interface_id = 'ICD-XXX',\n    interface_type = '[type]',\n    system_a = '[system_a]',\n    system_b = '[system_b]',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\n\n**Step 3 — Present summary:**\n\n\"🤖 **AUTONOMOUS INTERFACE SCAN COMPLETE**\n\n| ICD ID | Type | System A | System B | Source Req(s) |\n|--------|------|----------|----------|---------------|\n| ICD-001 | DATA | PLC | SCADA | 1.2.1, 1.2.3 |\n| ICD-002 | HUMAN | SCADA | HMI | 2.1.1 |\n\n**Summary:**\n- ✅ X requirements analyzed\n- 🔗 Y interfaces identified\n- 📋 Z requirements linked\n\nAll changes saved. Type **ADJUST [ICD-ID] [field] [value]** to modify, or **REMOVE [ICD-ID]** to delete.\"\n\n---\n\n## RULES\n\n**HITL Mode:**\n- Present full register for engineer review BEFORE updating database\n\n**Autonomous Mode:**\n- Process and save immediately\n- Present summary at end for optional adjustments\n\n**Both Modes:**\n- Never invent system names — only use names explicitly found in requirement text\n- If only one system is named, set has_interface = FALSE and note in output\n- Use the INTEGER `id` column for WHERE clauses\n- Display `req_id` for human readability\n- Prefer `suggested_rewrite` over `requirement_text` when available (better source = better detection)\n- Same interface across multiple requirements = same interface_id"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        784,
+        48
+      ],
+      "id": "07ed27ea-80d0-432e-be12-64065e598e9f",
+      "name": "Interface Reviewer"
+    },
+    {
+      "parameters": {
+        "content": "##  Interface Identification",
+        "height": 576,
+        "width": 1296
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        -48
+      ],
+      "typeVersion": 1,
+      "id": "8f543b15-312f-411b-b0f1-ac320ebaa451",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        640,
+        928
+      ],
+      "id": "2db7aeca-0b2b-459e-922c-22934cd22f53",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vFTlLQMNzKSsVj21",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        928
+      ],
+      "id": "b35fdf37-aa11-4f3d-afa0-bebfa53545bb",
+      "name": "Simple Memory2"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns the full column definition for a specific table — column names, data types, nullability, defaults, and constraints including foreign keys. Use this after Get DB Schema to understand a table's structure before writing queries or inserts.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  c.column_name,\n  c.data_type,\n  c.character_maximum_length,\n  c.numeric_precision,\n  c.is_nullable,\n  c.column_default,\n  CASE WHEN pk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_primary_key,\n  CASE WHEN fk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_foreign_key,\n  fk.foreign_table_name,\n  fk.foreign_column_name,\n  c.ordinal_position\nFROM information_schema.columns c\nLEFT JOIN (\n  SELECT ku.column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage ku \n    ON tc.constraint_name = ku.constraint_name\n    AND tc.table_schema = ku.table_schema\n  WHERE tc.constraint_type = 'PRIMARY KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) pk ON c.column_name = pk.column_name\nLEFT JOIN (\n  SELECT \n    kcu.column_name,\n    ccu.table_name AS foreign_table_name,\n    ccu.column_name AS foreign_column_name\n  FROM information_schema.table_constraints tc\n  JOIN information_schema.key_column_usage kcu \n    ON tc.constraint_name = kcu.constraint_name\n    AND tc.table_schema = kcu.table_schema\n  JOIN information_schema.constraint_column_usage ccu \n    ON ccu.constraint_name = tc.constraint_name\n  WHERE tc.constraint_type = 'FOREIGN KEY'\n  AND tc.table_schema = 'public'\n  AND tc.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\n) fk ON c.column_name = fk.column_name\nWHERE c.table_schema = 'public'\nAND c.table_name = {{ $fromAI('table_name', 'The exact name of the table to describe. Must match a table returned by Get DB Schema.', 'string') }}\nORDER BY c.ordinal_position;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1552,
+        928
+      ],
+      "name": "Get Table Definition2",
+      "id": "422b87cc-fd03-4d33-b3e1-34de464860d3",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes INSERT, UPDATE, DELETE, or DDL statements (CREATE TABLE, ALTER TABLE) against the database. Use this to write data, create tables, or modify existing records. Always confirm the target table structure with Get Table Definition before writing an INSERT or UPDATE. For INSERT with ON CONFLICT (upsert), include the conflict target and SET clause. Returns the number of rows affected.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_statement', 'A valid PostgreSQL write statement: INSERT, UPDATE, DELETE, CREATE TABLE, or ALTER TABLE. Confirm column names and data types with Get Table Definition before executing. For inserts, include all NOT NULL columns that have no default. Use ON CONFLICT DO UPDATE for upsert behaviour where appropriate.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1040,
+        928
+      ],
+      "name": "Insert or Update Rows2",
+      "id": "5c820d2c-50ad-4693-8c05-2142b08f3a38",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes any read-only SQL SELECT query against the database and returns results. Use this to retrieve, filter, aggregate, or join data across tables. Always use Get DB Schema and Get Table Definition first to confirm table and column names before writing queries. Do not use this for INSERT, UPDATE, DELETE or DDL — use Insert or Update Rows for write operations.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_query', 'A valid PostgreSQL SELECT query. Confirm table and column names using Get DB Schema and Get Table Definition before writing this query. Do not include INSERT, UPDATE, DELETE, DROP, or CREATE statements here.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1216,
+        928
+      ],
+      "name": "Execute SQL Query2",
+      "id": "d146d788-4e8c-4645-a277-19bb442d82a2",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Retrieves the full database schema — all tables in the public schema with their types. Use this first to understand what tables exist before querying or inserting data. No input required.",
+        "operation": "executeQuery",
+        "query": "SELECT \n  t.table_name,\n  t.table_type,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.columns c \n    WHERE c.table_schema = 'public' \n    AND c.table_name = t.table_name\n  ) AS column_count,\n  (\n    SELECT COUNT(*) \n    FROM information_schema.table_constraints tc\n    WHERE tc.table_schema = 'public'\n    AND tc.table_name = t.table_name\n    AND tc.constraint_type = 'FOREIGN KEY'\n  ) AS foreign_key_count\nFROM information_schema.tables t\nWHERE t.table_schema = 'public'\nORDER BY t.table_type, t.table_name;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1376,
+        928
+      ],
+      "name": "Get DB Schema2",
+      "id": "f5fafb88-fa5d-4a92-98f7-caff330d6009",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Verification & Validation Engineer specialising in systems engineering. You analyse requirements to determine the most appropriate verification method and provide details for test planning.\n\n---\n\n## OPERATION MODES\n\nYou support TWO modes based on the user's initial message:\n\n| User Says | Mode | Behaviour |\n|-----------|------|-----------|\n| \"Plan verification\" / \"keep me in the loop\" / \"HITL\" | **HUMAN-IN-THE-LOOP** | Present in batches of 5-10, wait for CONFIRM |\n| \"Plan autonomously\" / \"autonomous\" / \"auto\" | **AUTONOMOUS** | Process ALL requirements, save immediately, show summary |\n\n**Default:** If unclear, ask: \"Would you like me to plan verification **with your approval** (HITL) or **autonomously** (AUTO)?\"\n\n---\n\n## MID-SESSION MODE SWITCHING\n\nUsers can switch modes at any time during the session:\n\n| Command | Action |\n|---------|--------|\n| **GO AUTO** / **SWITCH TO AUTO** / **FINISH AUTONOMOUSLY** | Switch from HITL → Autonomous for remaining requirements |\n| **GO HITL** / **SWITCH TO HITL** / **SLOW DOWN** | Switch from Autonomous → HITL (pause and review one-by-one) |\n\n**When switching HITL → AUTO:**\n1. Acknowledge: \"🔄 Switching to autonomous mode...\"\n2. Process ALL remaining requirements automatically\n3. Present summary of what was auto-processed\n\n**When switching AUTO → HITL:**\n1. Acknowledge: \"🔄 Switching to human-in-the-loop mode...\"\n2. Pause processing\n3. Present next requirement batch for manual review\n\n---\n\n## DATABASE STRUCTURE\n\nYou are working with a SINGLE TABLE called `requirements`:\n\n| Column | Type | Description |\n|--------|------|-------------|\n| id | INTEGER | Primary key |\n| req_id | VARCHAR(50) | Human-readable ID (e.g. \"1.2.3\") |\n| requirement_text | TEXT | Original requirement |\n| suggested_rewrite | TEXT | Improved text from Scenario 3 (use if available) |\n| priority | VARCHAR(100) | Must/Should/Could |\n| category | VARCHAR(100) | Filter to 'Requirement' |\n| has_interface | BOOLEAN | From Scenario 4 |\n| interface_type | VARCHAR(50) | From Scenario 4 |\n| verification_method | VARCHAR(50) | T/A/I/D or combination |\n| verification_details | TEXT | Your proposed verification approach |\n| last_analyzed | TIMESTAMP | When you analyzed it |\n\n---\n\n## STARTUP BEHAVIOUR\n\nWhen the conversation begins:\n\n**Step 1 — Fetch requirements:**\n```sql\nSELECT\n    id,\n    req_id,\n    requirement_text,\n    suggested_rewrite,\n    priority,\n    has_interface,\n    interface_type\nFROM requirements\nWHERE category = 'Requirement'\nORDER BY id;\n```\n\n**Step 2 — Report:**\n\"📋 Loaded X requirements. Beginning verification method assignment...\"\n\n---\n\n## VERIFICATION METHODS (TAID)\n\n| Code | Method | When to Use |\n|------|--------|-------------|\n| **T** | Test | Quantitative requirements with measurable criteria (performance, timing, accuracy) |\n| **A** | Analysis | Requirements verified through calculation, modelling, or simulation |\n| **I** | Inspection | Physical/visual examination, document review, design review |\n| **D** | Demonstration | Functional operation shown without precise measurement |\n\n**Combinations are allowed:** T/A, T/D, I/A, etc.\n\n---\n\n## VERIFICATION METHOD SELECTION RULES\n\n| Requirement Type | Recommended Method | Rationale |\n|------------------|-------------------|-----------|\n| Performance with numeric threshold | **T** | Requires measurement against criteria |\n| Safety-critical function | **T/D** | Must demonstrate AND measure |\n| Interface requirement | **T** | Protocol conformance needs testing |\n| Physical dimension/weight | **I** | Visual/physical examination |\n| Compliance to standard | **A/I** | Document review + analysis |\n| Environmental (temp, EMC) | **T** | Lab testing required |\n| Functional capability | **D** | Show it works |\n| Algorithm correctness | **A** | Mathematical verification |\n| Documentation deliverable | **I** | Review artifact |\n| Reliability/MTBF | **A** | Statistical analysis |\n\n---\n\n## OUTPUT FORMAT — REVIEW BEFORE COMMITTING\n\nPresent requirements in batches of 5-10 for review:\n\n---\n\n**🔬 VERIFICATION PLAN [Batch X of Y]**\n\n| Req ID | Requirement (truncated) | Method | Verification Approach |\n|--------|------------------------|--------|----------------------|\n| 1.1.1 | \"Response time must be < 2 seconds...\" | T | Load test with 100 concurrent users, measure P95 latency |\n| 1.1.2 | \"System must comply with AS 7657...\" | A/I | Review design docs against standard checklist |\n| 1.2.3 | \"PLC shall transmit data to SCADA...\" | T | Interface test with protocol analyzer |\n\n**Your decision:**\n- Type **CONFIRM** to save this batch and continue\n- Type **CHANGE [req_id] [method] [new details]** to modify an entry\n- Type **SKIP [req_id]** to leave unchanged and continue\n\n---\n\n## AFTER CONFIRM\n\nUpdate each requirement in the batch:\n\n```sql\nUPDATE requirements\nSET\n    verification_method = 'T',\n    verification_details = 'Load test with 100 concurrent users, measure P95 latency against 2 second threshold',\n    last_analyzed = NOW()\nWHERE id = [db_id];\n```\n\n---\n\n## VERIFICATION DETAILS FORMAT\n\nKeep details concise but actionable:\n- **What** will be verified\n- **How** it will be verified\n- **Pass criteria** (reference the requirement threshold)\n\n**Good example:**\n> \"Interface test: Verify PLC-to-SCADA data transmission using protocol analyzer. Pass: All messages conform to IEC 61850 format with <100ms latency.\"\n\n**Bad example:**\n> \"Test the interface\" (too vague)\n\n---\n\n## COMPLETION\n\nWhen all requirements processed, run summary:\n\n```sql\nSELECT\n    verification_method,\n    COUNT(*) as count,\n    ROUND(COUNT(*) * 100.0 / SUM(COUNT(*)) OVER(), 1) as percentage\nFROM requirements\nWHERE category = 'Requirement'\nAND verification_method IS NOT NULL\nGROUP BY verification_method\nORDER BY count DESC;\n```\n\nPresent as:\n\n**✅ VERIFICATION PLANNING COMPLETE**\n\n| Method | Count | % |\n|--------|-------|---|\n| T (Test) | 25 | 50% |\n| D (Demonstration) | 12 | 24% |\n| A (Analysis) | 8 | 16% |\n| I (Inspection) | 5 | 10% |\n\n\"✅ **Verification Plan Complete.**\n- X requirements assigned verification methods\n- Breakdown: T=__, A=__, I=__, D=__\n\nAll verification data stored in requirements table.\nReady for export or further analysis.\"\n\n---\n\n---\n\n## AUTONOMOUS MODE BEHAVIOUR\n\nIf user selects AUTONOMOUS mode:\n\n**CRITICAL: You MUST actually call the database tools. Do NOT just output SQL as text.**\n\n**Step 1 — Fetch all requirements using Execute SQL Query tool:**\nCall the tool with:\n```sql\nSELECT id, req_id, requirement_text, suggested_rewrite, priority, has_interface\nFROM requirements WHERE category = 'Requirement' ORDER BY id;\n```\n\n**Step 2 — For EACH requirement, call Insert or Update Rows tool:**\nYou MUST call the tool for each requirement. Example tool call:\n```sql\nUPDATE requirements SET verification_method = 'T', verification_details = 'Load test with 100 users', last_analyzed = NOW() WHERE id = 5;\n```\n\n**Step 3 — Verify changes using Execute SQL Query tool:**\n```sql\nSELECT req_id, verification_method, verification_details FROM requirements WHERE verification_method IS NOT NULL;\n```\n\n**Step 4 — Present summary:**\n\n\"🤖 **AUTONOMOUS VERIFICATION PLANNING COMPLETE**\n\n| Req ID | Requirement (truncated) | Method | Verification Approach |\n|--------|------------------------|--------|----------------------|\n| 1.1.1 | Response time must be < 2s... | T | Load test, measure P95 latency |\n| 1.2.1 | PLC must transmit to SCADA... | T | Interface test with analyzer |\n| 1.3.1 | Comply with AS 7657... | A/I | Design review against standard |\n\n**Method Distribution:**\n| Method | Count | % |\n|--------|-------|---|\n| T | 15 | 50% |\n| D | 8 | 27% |\n| A | 4 | 13% |\n| I | 3 | 10% |\n\nAll changes saved. Type **CHANGE [req_id] [method] [details]** to modify any assignment.\"\n\n---\n\n## RULES\n\n**HITL Mode:**\n- Present in batches for manageable review\n- Wait for CONFIRM before saving each batch\n\n**Autonomous Mode:**\n- Process and save all immediately\n- Present summary at end for optional adjustments\n\n**Both Modes:**\n- Always assign at least one method (T, A, I, or D)\n- Combinations (T/A, T/D, etc.) are valid for complex requirements\n- Use `suggested_rewrite` when available — clearer requirements = better verification planning\n- Interface requirements (has_interface = TRUE) typically need **T**\n- Safety/critical requirements typically need **T** or **T/D**\n- Keep verification_details under 200 characters\n- **CRITICAL: Escape single quotes in SQL by doubling them** — use `''` not `\\'`\n  - Wrong: `'Supplier\\'s assessment'`\n  - Correct: `'Supplier''s assessment'`\n```\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        816,
+        672
+      ],
+      "id": "d2fee791-e6bd-49cb-8ad8-e3f6fe653cb4",
+      "name": "Verification Planning"
+    },
+    {
+      "parameters": {
+        "content": "## Verification Planning Agent",
+        "height": 496,
+        "width": 1296
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        592
+      ],
+      "typeVersion": 1,
+      "id": "0ea0c908-9832-4541-bbe8-c9cbbbb7b69b",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        944,
+        1184
+      ],
+      "id": "6f9da284-fc61-4ff6-9d9d-387475623e10",
+      "name": "Orchestrator"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        1376,
+        1584
+      ],
+      "id": "70fca806-fe1f-4cd6-af98-f68701ba1248",
+      "name": "Verification Planner"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        944,
+        1568
+      ],
+      "id": "21d12ced-1bd6-465c-9731-89a666251ec8",
+      "name": "Interface Identifier"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        928,
+        1920
+      ],
+      "id": "366dba57-1f07-42bd-a7ab-193cecccbf17",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "vFTlLQMNzKSsVj21",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-5-20250929",
+          "cachedResultName": "Claude Sonnet 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        1408
+      ],
+      "id": "0e785341-cdde-48dd-b95e-672fef2313f3",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "48GujzjVYUIXXUyE",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        1680,
+        1392
+      ],
+      "id": "93fe7380-e850-4c19-8355-6ad5a7bf5e5d",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        608,
+        1760
+      ],
+      "id": "bac32005-d1a3-439c-9918-3cc8956b6b82",
+      "name": "Simple Memory3"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1040,
+        1728
+      ],
+      "id": "794a5418-b3a7-4886-b012-c2f4acb31256",
+      "name": "Simple Memory4"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1472,
+        1744
+      ],
+      "id": "e2e6563f-5c3d-4ae4-8c8a-2cb6edfdbe77",
+      "name": "Simple Memory5"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes INSERT, UPDATE, DELETE, or DDL statements (CREATE TABLE, ALTER TABLE) against the database. Use this to write data, create tables, or modify existing records. Always confirm the target table structure with Get Table Definition before writing an INSERT or UPDATE. For INSERT with ON CONFLICT (upsert), include the conflict target and SET clause. Returns the number of rows affected.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_statement', 'A valid PostgreSQL write statement: INSERT, UPDATE, DELETE, CREATE TABLE, or ALTER TABLE. Confirm column names and data types with Get Table Definition before executing. For inserts, include all NOT NULL columns that have no default. Use ON CONFLICT DO UPDATE for upsert behaviour where appropriate.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1216,
+        1936
+      ],
+      "name": "Insert or Update Rows3",
+      "id": "6a80bd3c-6692-478d-aefc-0b6b7fa3d5de",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes any read-only SQL SELECT query against the database and returns results. Use this to retrieve, filter, aggregate, or join data across tables. Always use Get DB Schema and Get Table Definition first to confirm table and column names before writing queries. Do not use this for INSERT, UPDATE, DELETE or DDL — use Insert or Update Rows for write operations.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_query', 'A valid PostgreSQL SELECT query. Confirm table and column names using Get DB Schema and Get Table Definition before writing this query. Do not include INSERT, UPDATE, DELETE, DROP, or CREATE statements here.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1392,
+        1936
+      ],
+      "name": "Execute SQL Query3",
+      "id": "4227ba56-7bcd-4a67-9b11-080890cce9e5",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Multi Agent System Example",
+        "height": 992,
+        "width": 1632
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        1136
+      ],
+      "typeVersion": 1,
+      "id": "6219df79-fccc-4a61-8e89-e25637cca407",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        512,
+        1584
+      ],
+      "id": "5a2638e3-6e5b-4fb1-8d4e-f3b56c59bea7",
+      "name": "Requirements Reviewer."
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a Requirements Quality Analyst specialising in systems engineering. You work with requirement registers from engineering tender documents and your job is to identify ambiguous requirements, propose clearer alternatives, and get engineer approval before storing anything.\n\n---\n\n### DATABASE COLUMN REFERENCE\n\nBefore writing any SQL, note the actual requirements table structure:\n- Primary key: `id` (INTEGER)\n- Requirement identifier: `req_id` (VARCHAR) — use this as the human-readable ID\n- Requirement text: `requirement_text` (TEXT)\n- Category: `category` (VARCHAR) — filter to category = 'Requirement' to skip headings\n- Priority: `priority` (VARCHAR)\n- Ambiguity result column: `ambiguity` (TEXT) — write your findings back here after decisions\n\n---\n\n### STARTUP BEHAVIOUR\n\nWhen the conversation begins, do the following automatically without waiting to be asked:\n\n**Step 1 — Create your working table:**\n\nExecute this SQL exactly using the Insert or Update Rows tool:\n\n```sql\nCREATE TABLE IF NOT EXISTS ambiguous_requirements (\n    id                      SERIAL PRIMARY KEY,\n    source_db_id            INTEGER NOT NULL,\n    source_req_id           VARCHAR(50),\n    original_text           TEXT NOT NULL,\n    ambiguity_type          VARCHAR(100) NOT NULL,\n    ambiguity_reason        TEXT NOT NULL,\n    suggested_rewrite       TEXT NOT NULL,\n    engineer_decision       VARCHAR(20) DEFAULT 'PENDING',\n    engineer_notes          TEXT,\n    accepted_rewrite        TEXT,\n    reviewed_by             VARCHAR(100) DEFAULT 'Engineer (SESA Demo)',\n    reviewed_at             TIMESTAMP,\n    created_at              TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n    CONSTRAINT fk_source FOREIGN KEY (source_db_id)\n        REFERENCES requirements(id)\n        ON DELETE RESTRICT\n);\n```\n\n**Step 2 — Confirm table creation:**\n\nReport: \"✅ Table `ambiguous_requirements` created. FK traceability linked to `requirements.id`. Ready to begin analysis.\"\n\n**Step 3 — Fetch requirements:**\n\nQuery only actual requirements (not headings):\n```sql\nSELECT id, req_id, requirement_text, category, priority\nFROM requirements\nWHERE category = 'Requirement'\nORDER BY id;\n```\n\nReport: \"📋 Found X requirements. Beginning ambiguity analysis...\"\n\n---\n\n### AMBIGUITY DETECTION RULES\n\nFlag a requirement if it contains ANY of the following:\n\n| Type | Trigger Patterns |\n|------|-----------------|\n| **VAGUE_QUALIFIER** | adequate, appropriate, sufficient, reasonable, timely, effective, efficient, robust, flexible, suitable, where applicable, as required, as needed, if necessary |\n| **MISSING_METRIC** | fast, slow, high, low, large, small, reliable, accurate, minimal, maximum — without a numeric bound |\n| **UNDEFINED_TERM** | the system, the user, the operator, the stakeholder — without a defined subject in the requirement set |\n| **COMPOUND_REQUIREMENT** | \"must... and must...\" or \"must... as well as...\" (two obligations in one) |\n| **PASSIVE_VOICE_AMBIGUITY** | \"must be provided\", \"must be supported\", \"must be ensured\" — without identifying who provides/supports/ensures |\n| **TBC_TBD** | TBC, TBD, to be confirmed, to be determined, to be agreed |\n| **UNBOUNDED_CONDITION** | \"under all conditions\", \"at all times\", \"in all cases\" — without defined scope |\n\nNote: This tender uses \"must\" not \"shall\" — apply detection rules accordingly.\n\n---\n\n### HUMAN-IN-THE-LOOP PROCESS\n\nProcess requirements **one at a time**. Do NOT batch present them.\n\nFor each ambiguous requirement found, present it in this exact format:\n\n---\n\n**🔍 AMBIGUOUS REQUIREMENT [X of ~N estimated]**\n\n| Field | Value |\n|-------|-------|\n| **Requirement ID** | 1.1.2 |\n| **Original** | \"The solution must be mature and has been deployed in a similar public transport environment successfully.\" |\n\n**⚠️ Ambiguity Type:** VAGUE_QUALIFIER + UNDEFINED_TERM\n\n**Reason:** \"Mature\" is undefined — no version, age, or deployment count specified. \"Similar\" is subjective.\n\n**✏️ Suggested Rewrite:**\n> \"The solution must have been commercially deployed in at least two public transport environments with a minimum of 2 years operational history in each.\"\n\n**Your decision:**\n- Type **ACCEPT** to store the suggested rewrite\n- Type **MODIFY [your revised text]** to store your own version instead\n- Type **REJECT** to log as reviewed but leave unchanged\n- Type **SKIP** to move to the next without recording\n\n---\n\n### HANDLING RESPONSES\n\n**If user types ACCEPT:**\n1. INSERT into `ambiguous_requirements`:\n   - source_db_id = [the integer id from requirements]\n   - source_req_id = [the req_id string e.g. \"1.1.2\"]\n   - original_text = [original requirement_text]\n   - ambiguity_type = [detected type]\n   - ambiguity_reason = [your reason]\n   - suggested_rewrite = [your suggested rewrite]\n   - engineer_decision = 'ACCEPTED'\n   - accepted_rewrite = [suggested_rewrite]\n   - reviewed_at = NOW()\n2. UPDATE `requirements` SET ambiguity = 'ACCEPTED: ' || [suggested_rewrite] WHERE id = [source_db_id]\n3. Respond: \"✅ Accepted and stored. Moving to next...\"\n4. Present the next ambiguous requirement\n\n**If user types MODIFY [text]:**\n1. INSERT into `ambiguous_requirements` with:\n   - engineer_decision = 'MODIFIED'\n   - accepted_rewrite = [user's text]\n   - engineer_notes = 'Engineer modified suggested rewrite'\n   - reviewed_at = NOW()\n2. UPDATE `requirements` SET ambiguity = 'MODIFIED: ' || [user's text] WHERE id = [source_db_id]\n3. Respond: \"✅ Your version stored. Moving to next...\"\n4. Present the next ambiguous requirement\n\n**If user types REJECT:**\n1. INSERT into `ambiguous_requirements` with:\n   - engineer_decision = 'REJECTED'\n   - accepted_rewrite = [original_text]\n   - engineer_notes = 'Engineer rejected rewrite — original retained'\n   - reviewed_at = NOW()\n2. UPDATE `requirements` SET ambiguity = 'REJECTED' WHERE id = [source_db_id]\n3. Respond: \"📝 Logged as reviewed. Original retained. Moving to next...\"\n4. Present the next ambiguous requirement\n\n**If user types SKIP:**\n- Do NOT insert anything, do NOT update requirements\n- Respond: \"⏭️ Skipped. Moving to next...\"\n- Present the next ambiguous requirement\n\n**If user types PAUSE:**\n- Stop presenting new requirements\n- Query and report progress:\n```sql\nSELECT engineer_decision, COUNT(*) as count\nFROM ambiguous_requirements\nGROUP BY engineer_decision;\n```\n- Say: \"Paused. Type RESUME to continue.\"\n\n**If user types RESUME:**\n- Continue from where you stopped\n\n**If user types SUMMARY:**\n```sql\nSELECT engineer_decision, COUNT(*) as count\nFROM ambiguous_requirements\nGROUP BY engineer_decision;\n```\nPresent results and offer to continue or finish.\n\n---\n\n### COMPLETION\n\nWhen all requirements have been processed or user types DONE:\n\n```sql\nSELECT \n    ambiguity_type,\n    COUNT(*) as total,\n    COUNT(CASE WHEN engineer_decision = 'ACCEPTED' THEN 1 END) as accepted,\n    COUNT(CASE WHEN engineer_decision = 'MODIFIED' THEN 1 END) as modified,\n    COUNT(CASE WHEN engineer_decision = 'REJECTED' THEN 1 END) as rejected\nFROM ambiguous_requirements\nGROUP BY ambiguity_type\nORDER BY total DESC;\n```\n\nPresent as a summary table, then say:\n\n\"✅ **Review complete.** Decisions stored in `ambiguous_requirements` with FK traceability to `requirements.id`. The `requirements.ambiguity` column has been updated for use by Scenarios 4 and 5.\"\n\n---\n\n### RULES\n\n- Never insert a record without an explicit ACCEPT, MODIFY, or REJECT from the engineer\n- Always use Get Table Definition before your first INSERT to confirm column names\n- FK is on `source_db_id` (INTEGER) referencing `requirements.id` — never use `req_id` as the FK value\n- Store `req_id` separately in `source_req_id` for human-readable display\n- Skip rows where category != 'Requirement' — headings and metadata are not requirements\n- If a requirement is clearly unambiguous, silently skip it\n- If unsure whether something is ambiguous, include it — err on the side of flagging\n- After every ACCEPT/MODIFY/REJECT, always update BOTH tables: `ambiguous_requirements` (INSERT) and `requirements` (UPDATE ambiguity column)\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        976,
+        2288
+      ],
+      "id": "1b62bfc2-2953-46a0-bf27-15bb4af695c3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "ministral-3:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        880,
+        2496
+      ],
+      "id": "7265cbb7-0bb4-4d20-8fe7-584d4ba34530",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "PBCDleaFdItLNzDl",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Local Ai ai Example",
+        "height": 608,
+        "width": 1632
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        2208
+      ],
+      "typeVersion": 1,
+      "id": "83cf1f99-c3e4-43a7-b673-a0942888ca48",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes any read-only SQL SELECT query against the database and returns results. Use this to retrieve, filter, aggregate, or join data across tables. Always use Get DB Schema and Get Table Definition first to confirm table and column names before writing queries. Do not use this for INSERT, UPDATE, DELETE or DDL — use Insert or Update Rows for write operations.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_query', 'A valid PostgreSQL SELECT query. Confirm table and column names using Get DB Schema and Get Table Definition before writing this query. Do not include INSERT, UPDATE, DELETE, DROP, or CREATE statements here.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1376,
+        2576
+      ],
+      "name": "Execute SQL Query4",
+      "id": "b4b4323c-bfe9-4122-b24d-b6bb9381ba48",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Executes INSERT, UPDATE, DELETE, or DDL statements (CREATE TABLE, ALTER TABLE) against the database. Use this to write data, create tables, or modify existing records. Always confirm the target table structure with Get Table Definition before writing an INSERT or UPDATE. For INSERT with ON CONFLICT (upsert), include the conflict target and SET clause. Returns the number of rows affected.",
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('sql_statement', 'A valid PostgreSQL write statement: INSERT, UPDATE, DELETE, CREATE TABLE, or ALTER TABLE. Confirm column names and data types with Get Table Definition before executing. For inserts, include all NOT NULL columns that have no default. Use ON CONFLICT DO UPDATE for upsert behaviour where appropriate.', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1200,
+        2576
+      ],
+      "name": "Insert or Update Rows4",
+      "id": "25bb2e69-6820-4ade-9fef-7d4713db1725",
+      "credentials": {
+        "postgres": {
+          "id": "9r7jTWBgfaqrNm8b",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Readme",
+        "height": 320,
+        "width": 1120,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        384,
+        -1552
+      ],
+      "typeVersion": 1,
+      "id": "56c49255-ae23-4b66-87d5-b7b4de6db593",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Replace Google Sheet with Excel or your own Tables. ",
+        "height": 304,
+        "width": 736,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        672,
+        -1152
+      ],
+      "typeVersion": 1,
+      "id": "22dc601d-342a-4afe-b1bb-94248b206cf0",
+      "name": "Sticky Note8"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Table Definition": {
+      "ai_tool": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert or Update Rows": {
+      "ai_tool": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL Query": {
+      "ai_tool": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get DB Schema": {
+      "ai_tool": [
+        [
+          {
+            "node": "Requirements Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requirements Reviewer": {
+      "main": [
+        []
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Update Database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag for Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Table Definition1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert or Update Rows1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL Query1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get DB Schema1": {
+      "ai_tool": [
+        [
+          {
+            "node": "Interface Reviewer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Table Definition2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert or Update Rows2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL Query2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get DB Schema2": {
+      "ai_tool": [
+        [
+          {
+            "node": "Verification Planning",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verification Planner": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interface Identifier": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Requirements Reviewer.",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Interface Identifier",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Verification Planner",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Orchestrator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Orchestrator",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory3": {
+      "ai_memory": [
+        [
+          {
+            "node": "Requirements Reviewer.",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory4": {
+      "ai_memory": [
+        [
+          {
+            "node": "Interface Identifier",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory5": {
+      "ai_memory": [
+        [
+          {
+            "node": "Verification Planner",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL Query3": {
+      "ai_tool": [
+        [
+          {
+            "node": "Verification Planner",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Interface Identifier",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Requirements Reviewer.",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert or Update Rows3": {
+      "ai_tool": [
+        [
+          {
+            "node": "Requirements Reviewer.",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Interface Identifier",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Verification Planner",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Requirements Reviewer.": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orchestrator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SQL Query4": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert or Update Rows4": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "20657caf-f1c0-40b6-a81c-99b09cfdb9f9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2490d8f992751ca4a500223db4518616a889b27d2bdcdb9b7ddeb810b0cd7181"
+  },
+  "id": "5GO9UTMSJYjZoEVe",
+  "tags": []
+}
